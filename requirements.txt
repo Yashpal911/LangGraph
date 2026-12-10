@@ -2,3 +2,4 @@ langchain
 langgraph
 langchain_ollama
 dotenv
+langgraph-checkpoint-sqlite

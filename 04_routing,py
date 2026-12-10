@@ -46,7 +46,19 @@ def classify(state: TicketState):
             'content': state.query
         }
     ]
-    state.category = llm.invoke(messages).content
+    result = llm.invoke(messages).content
+
+    allowed_categories = [
+        'payment_related',
+        'return_refund_related',
+        'status_related'
+    ]
+
+    if result not in allowed_categories:
+        result = 'general'
+
+    state.category = result
+
     return state
 
 def handle_payment(state:TicketState):
@@ -62,23 +74,31 @@ def handle_status(state:TicketState):
     return state
 
 
+def fallback(state:TicketState):
+    state.response = "Sorry We can't help"
+    return state
+
+
 graph = StateGraph(TicketState)
 
 graph.add_node('classify', classify)
 graph.add_node('payment', handle_payment)
 graph.add_node('refund', handle_refund)
 graph.add_node('status', handle_status)
+graph.add_node('fallback', fallback)
 
 graph.add_edge(START, 'classify')
 graph.add_conditional_edges('classify', routing, {
     'payment_related': 'payment',
     'return_refund_related' : 'refund',
-    'status_related' : 'status'
+    'status_related' : 'status',
+    "general" : 'fallback'
 })
 
 graph.add_edge('payment', END)
 graph.add_edge('refund', END)
 graph.add_edge('status', END)
+graph.add_edge('fallback', END)
 
 final_graph = graph.compile()
 
