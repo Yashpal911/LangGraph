@@ -15,7 +15,7 @@ llm = ChatOllama(model=os.getenv('model'))
 
 db_connection = sqlite3.connect('db.sqlitedb3' ,check_same_thread=False )
 sql_memory = SqliteSaver(db_connection)
-# sql_memory.setup()
+sql_memory.setup()
 
 class ActiveState(BaseModel):
     messages:Annotated[list, add_messages] = []
@@ -33,7 +33,7 @@ graph.add_edge('chat', END)
 
 final_graph = graph.compile(checkpointer=sql_memory)
 
-res = final_graph.invoke({'messages':[{'role': 'user', 'content': 'my name is Yashpal'}]},
+res = final_graph.invoke({'messages':[{'role': 'user', 'content': 'hello'}]},
                          {'configurable':{"thread_id": "abc123"}})
 
 
