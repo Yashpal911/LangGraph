@@ -67,7 +67,7 @@ config = {
 }
 
 result = final_graph.invoke(
-    OrderState(item=item, price=price),
+    {"item": item, "price": price},
     config
 )
 

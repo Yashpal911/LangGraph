@@ -18,7 +18,7 @@ examples use Pydantic models for graph state and Ollama through
 - How to connect a local Ollama model to LangGraph
 - How to bind tools and route tool results back to the model
 - How to persist conversation history with SQLite and thread IDs
-- How to keep model names and API keys in a `.env` file
+- How to pause a graph at a human approval step and resume it with `Command`
 
 ## Repository Contents
 
@@ -30,6 +30,7 @@ examples use Pydantic models for graph state and Ollama through
 | `04_routing.py` | Conditional routing | I practiced classifying support queries with an Ollama model and routing each category to a dedicated node. |
 | `05_checkpointer.py` | SQLite persistence | I practiced saving chat messages in `db.sqlitedb3` and restoring them with a thread ID. |
 | `06_tools.py` | Tool calling | I practiced binding a calculator and weather tool, then routing tool results back to the model. |
+| `07_Human_in_the_loop.py` | Human approval | I practiced pausing an order workflow for approval and resuming it with a `Y` or `N` response. |
 
 ## Prerequisites
 
@@ -84,7 +85,7 @@ weather=YOUR_WEATHERAPI_KEY
 
 | Variable | Required by | Description |
 | --- | --- | --- |
-| `model` | `01_basic.py`, `03_reducers.py`, `04_routing.py`, `05_checkpointer.py`, `06_tools.py` | Name of the Ollama model to use. |
+| `model` | `01_basic.py`, `03_reducers.py`, `04_routing.py`, `05_checkpointer.py`, `06_tools.py`, `07_Human_in_the_loop.py` | Name of the Ollama model to use. |
 | `weather` | `06_tools.py` | API key used by the WeatherAPI `/current.json` endpoint. |
 
 `.env` is excluded from Git. Never commit API keys or credentials.
@@ -102,6 +103,7 @@ python 03_reducers.py
 python 04_routing.py
 python 05_checkpointer.py
 python 06_tools.py
+python 07_Human_in_the_loop.py
 ```
 
 Each script is an independent, terminal-based example and prints its final state
@@ -118,6 +120,8 @@ or response.
   refund, status, or fallback response node.
 - `05_checkpointer.py` stores conversation history under thread ID `abc123`.
 - `06_tools.py` can use the calculator or fetch weather for a requested city.
+- `07_Human_in_the_loop.py` collects an item name and price, pauses for approval,
+  and routes the order to a success or cancellation state.
 
 ## SQLite Conversation Memory
 
@@ -136,6 +140,32 @@ final_graph.invoke(
 Using the same `thread_id` on later invocations allows LangGraph to retrieve
 the saved state for that conversation. Delete `db.sqlitedb3` only when you
 want to remove all local conversation state.
+
+## Human-in-the-Loop Approval
+
+`07_Human_in_the_loop.py` uses an in-memory checkpointer and LangGraph's
+`interrupt`/`Command` API to pause after collecting the order details.
+
+The graph invokes the `detail` node with an order dictionary, pauses, and then
+waits for an approval response:
+
+```python
+result = final_graph.invoke(
+    {"item": item, "price": price},
+    config,
+)
+
+approval = input("Approve this order? (Y/N): ")
+
+result = final_graph.invoke(
+    Command(resume=approval),
+    config,
+)
+```
+
+The resumed response is converted to a boolean. A `Y` response routes the order
+to `proceed`; all other responses route it to `cancel`. The in-memory
+checkpointer keeps the interrupted workflow state while the process is running.
 
 ## Key Dependencies
 
@@ -188,5 +218,5 @@ clear stored conversations.
 - Add an interactive chat loop
 - Create safe and custom tools
 - Practice streaming responses
-- Explore human-in-the-loop workflows
+- Add persistent human approvals with a database-backed checkpointer
 - Practice retries and error handling
