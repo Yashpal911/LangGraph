@@ -6,7 +6,7 @@ building AI workflows with Python.
 I practiced each concept step by step, starting with a basic graph and moving
 toward chat messages, state reducers, SQLite memory, and tool calling. The
 examples use Pydantic models for graph state and Ollama through
-`langchain-ollama`.
+`langchain-ollama`, or Groq through `langchain-groq` for the parallel example.
 
 ## What I Learned
 
@@ -19,6 +19,7 @@ examples use Pydantic models for graph state and Ollama through
 - How to bind tools and route tool results back to the model
 - How to persist conversation history with SQLite and thread IDs
 - How to pause a graph at a human approval step and resume it with `Command`
+- How to run independent LangGraph nodes concurrently and merge their results
 
 ## Repository Contents
 
@@ -31,6 +32,7 @@ examples use Pydantic models for graph state and Ollama through
 | `05_checkpointer.py` | SQLite persistence | I practiced saving chat messages in `db.sqlitedb3` and restoring them with a thread ID. |
 | `06_tools.py` | Tool calling | I practiced binding a calculator and weather tool, then routing tool results back to the model. |
 | `07_Human_in_the_loop.py` | Human approval | I practiced pausing an order workflow for approval and resuming it with a `Y` or `N` response. |
+| `08_parallel_execution.py` | Parallel execution | I practiced running research, review, and price nodes concurrently, then combining their results into a report. |
 
 ## Prerequisites
 
@@ -38,6 +40,7 @@ examples use Pydantic models for graph state and Ollama through
 - Python 3.10 or newer
 - [Ollama](https://ollama.com/) installed and running locally
 - A WeatherAPI key only for `06_tools.py`
+- A Groq API key only for `08_parallel_execution.py`
 
 ## Installation
 
@@ -81,12 +84,14 @@ Create a file named `.env` in the repository root:
 ```dotenv
 model=llama3.2
 weather=YOUR_WEATHERAPI_KEY
+GROQ_API_KEY=YOUR_GROQ_API_KEY
 ```
 
 | Variable | Required by | Description |
 | --- | --- | --- |
 | `model` | `01_basic.py`, `03_reducers.py`, `04_routing.py`, `05_checkpointer.py`, `06_tools.py`, `07_Human_in_the_loop.py` | Name of the Ollama model to use. |
 | `weather` | `06_tools.py` | API key used by the WeatherAPI `/current.json` endpoint. |
+| `GROQ_API_KEY` | `08_parallel_execution.py` | API key used by the Groq chat model. |
 
 `.env` is excluded from Git. Never commit API keys or credentials.
 
@@ -104,6 +109,7 @@ python 04_routing.py
 python 05_checkpointer.py
 python 06_tools.py
 python 07_Human_in_the_loop.py
+python 08_parallel_execution.py
 ```
 
 Each script is an independent, terminal-based example and prints its final state
@@ -122,6 +128,8 @@ or response.
 - `06_tools.py` can use the calculator or fetch weather for a requested city.
 - `07_Human_in_the_loop.py` collects an item name and price, pauses for approval,
   and routes the order to a success or cancellation state.
+- `08_parallel_execution.py` creates specifications, fictional reviews, and a
+  fictional price for iPhone 17 concurrently, then generates a short report.
 
 ## SQLite Conversation Memory
 
@@ -167,11 +175,36 @@ The resumed response is converted to a boolean. A `Y` response routes the order
 to `proceed`; all other responses route it to `cancel`. The in-memory
 checkpointer keeps the interrupted workflow state while the process is running.
 
+## Parallel Execution
+
+`08_parallel_execution.py` demonstrates independent nodes that start from the
+same `START` edge:
+
+```python
+graph.add_edge(START, 'research')
+graph.add_edge(START, 'review')
+graph.add_edge(START, 'price')
+
+graph.add_edge('research', 'report')
+graph.add_edge('review', 'report')
+graph.add_edge('price', 'report')
+graph.add_edge('report', END)
+```
+
+The `research`, `review`, and `price` nodes update separate fields in
+`ProductState`. LangGraph waits for all three branches to finish before
+invoking `generate_reports`, so the report can use the specification, reviews,
+and price together.
+
+The example measures execution time and prints the generated report. It uses
+`ChatGroq` with the `openai/gpt-oss-20b` model and requires `GROQ_API_KEY`.
+
 ## Key Dependencies
 
 - `langgraph` - graph construction, routing, nodes, edges, and checkpointers
 - `langchain` - LangChain abstractions and message handling
 - `langchain-ollama` - local chat model integration with Ollama
+- `langchain-groq` - Groq chat model integration
 - `langgraph-checkpoint-sqlite` - SQLite-backed LangGraph state persistence
 - `python-dotenv` / `dotenv` - loading environment variables from `.env`
 - `pydantic` - typed graph state models
@@ -183,6 +216,7 @@ checkpointer keeps the interrupted workflow state while the process is running.
 - `06_tools.py` includes an expression-based calculator. It currently uses
   Python `eval()` for demonstration purposes and should not receive untrusted
   input in a production application.
+- `08_parallel_execution.py` uses fictional generated reviews and prices.
 - `.venv`, `.env`, SQLite databases, cache directories, and IDE settings are
   excluded by `.gitignore`.
 
@@ -213,10 +247,16 @@ Close other processes using `db.sqlitedb3`, then rerun
 `05_checkpointer.py`. Remove the database only if you intentionally want to
 clear stored conversations.
 
+### Groq API failure
+
+Make sure `GROQ_API_KEY` is set in `.env`, verify that the key is valid, and
+confirm that the configured Groq model is available to the account.
+
 ## Next Practice
 
 - Add an interactive chat loop
 - Create safe and custom tools
 - Practice streaming responses
 - Add persistent human approvals with a database-backed checkpointer
+- Practice fan-out and fan-in workflows with streaming
 - Practice retries and error handling
