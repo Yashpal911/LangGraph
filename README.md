@@ -125,7 +125,9 @@ or response.
 - `04_routing.py` classifies a support query and routes it to a payment,
   refund, status, or fallback response node.
 - `05_checkpointer.py` stores conversation history under thread ID `abc123`.
-- `06_tools.py` can use the calculator or fetch weather for a requested city.
+- `06_tools.py` exposes calculator and weather tools to the model. Its current
+  prompt asks for weather in Ludhiana; edit the prompt in the script to try a
+  different request or city.
 - `07_Human_in_the_loop.py` collects an item name and price, pauses for approval,
   and routes the order to a success or cancellation state.
 - `08_parallel_execution.py` creates specifications, fictional reviews, and a
